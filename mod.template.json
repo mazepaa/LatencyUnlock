@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/QuestPackageManager/QPM.Package/refs/heads/main/mod.template.schema.json",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "id": "LatencyUnlock",
   "name": "LatencyUnlock",
   "author": "mazepaa",
