@@ -20,7 +20,13 @@ jobs:
           submodules: true
 
       - name: Apply uploaded LatencyUnlock patch
-        run: unzip -o patch/LatencyUnlock-patch.zip -d .
+        shell: bash
+        run: |
+          set -euo pipefail
+          unzip -o patch/LatencyUnlock-patch.zip -d .
+          # NoteCutInfo is a value type; field offsets are relative to its unboxed data.
+          sed -i 's/field_get_offset(f) - (int)sizeof(Il2CppObject)/field_get_offset(f)/' src/main.cpp
+          grep -n 'g_devOff = ' src/main.cpp
 
       - name: Setup Ninja
         uses: seanmiddleditch/gha-setup-ninja@v4
