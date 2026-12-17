@@ -1,0 +1,26 @@
+{
+  "version": "0.4.0",
+  "sharedDir": "shared",
+  "dependenciesDir": "extern",
+  "info": {
+    "name": "LatencyUnlock",
+    "id": "LatencyUnlock",
+    "version": "0.1.0",
+    "url": null,
+    "additionalData": {"overrideSoName": "libLatencyUnlock.so", "cmake": true}
+  },
+  "workspace": {
+    "scripts": {"build": ["pwsh ./scripts/build.ps1"]},
+    "ndk": "^27.2.12479018",
+    "qmodIncludeDirs": ["./build", "./extern/libs"],
+    "qmodIncludeFiles": [],
+    "qmodOutput": "./LatencyUnlock.qmod"
+  },
+  "dependencies": [
+    {"id": "beatsaber-hook", "versionRange": "^6.4.1", "additionalData": {}},
+    {"id": "bs-cordl", "versionRange": "^4000.0.0", "additionalData": {"includeQmod": false}},
+    {"id": "scotland2", "versionRange": "^0.1.6", "additionalData": {"includeQmod": false, "private": true}},
+    {"id": "paper2_scotland2", "versionRange": "^4.6.4", "additionalData": {}},
+    {"id": "bsml", "versionRange": "^0.4.50", "additionalData": {}}
+  ]
+}
