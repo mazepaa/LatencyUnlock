@@ -53,7 +53,11 @@ inline void LU_SaveConfig() {
     d.AddMember("latencyMs", c.latencyMs, a);
     d.AddMember("tapBiasMs", c.tapBiasMs, a);
     rapidjson::Value p(rapidjson::kObjectType);
-    for (const auto& [k, v] : c.profiles) {\n        rapidjson::Value key(k.c_str(), a);\n        rapidjson::Value value; value.SetFloat(v);\n        p.AddMember(key, value, a);\n    }
+    for (const auto& [k, v] : c.profiles) {
+        rapidjson::Value key(k.c_str(), a);
+        rapidjson::Value value; value.SetFloat(v);
+        p.AddMember(key, value, a);
+    }
     d.AddMember("profiles", p, a);
     rapidjson::StringBuffer sb;
     rapidjson::Writer<rapidjson::StringBuffer> w(sb);
