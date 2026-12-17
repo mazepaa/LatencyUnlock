@@ -26,7 +26,7 @@
       "qmod": "required"
     },
     "bs-cordl": {
-      "versionRange": "^4000.0.0",
+      "versionRange": "^4004.0.0",
       "qmod": "none"
     },
     "paper2_scotland2": {
