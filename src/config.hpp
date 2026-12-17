@@ -18,12 +18,13 @@ static constexpr const char* kCfgPath = "/sdcard/ModData/com.beatgames.beatsaber
 
 struct LUConfig {
     bool enabled = true;
+    std::string lang = "ru";      // UI language: "ru" or "en"
     bool autoProfile = true;
-    bool autoCal = true;
-    int minCuts = 80;
-    float maxDriftMs = 60.0f;
-    float adaptDrift = 0.0f;
-    float adaptiveSign = 1.0f;
+    bool autoCal = true;          // auto-correct latency from hit timing (applied before the next map)
+    int minCuts = 80;             // cuts needed before auto-correction acts
+    float maxDriftMs = 60.0f;     // auto-correction never strays further than this from the manual value
+    float adaptDrift = 0.0f;      // how far auto-correction has moved the value so far
+    float adaptiveSign = 1.0f;    // flip to -1 if auto-correction drifts the wrong way
     float panelRight = 2.0f, panelForward = 2.0f, panelDown = 0.2f;
     float latencyMs = 360.0f;
     float tapBiasMs = 30.0f;
@@ -38,6 +39,7 @@ struct LUConfig {
         }
         return latencyMs;
     }
+    // manual = true for anything the user did (slider, buttons, calibration): resets auto drift
     void SetCurrent(float v, bool manual = true) {
         v = std::clamp(v, 0.0f, 800.0f);
         if (UsingProfile()) profiles[activeDevice] = v; else latencyMs = v;
@@ -51,6 +53,7 @@ inline void LU_SaveConfig() {
     rapidjson::Document d; d.SetObject();
     auto& a = d.GetAllocator();
     d.AddMember("enabled", c.enabled, a);
+    d.AddMember("lang", rapidjson::Value(c.lang.c_str(), a), a);
     d.AddMember("autoProfile", c.autoProfile, a);
     d.AddMember("autoCal", c.autoCal, a);
     d.AddMember("minCuts", c.minCuts, a);
@@ -94,6 +97,7 @@ inline void LU_LoadConfig() {
     if (d.HasParseError() || !d.IsObject()) { LU_SaveConfig(); return; }
     auto b = [&](const char* k, bool& o) { if (d.HasMember(k) && d[k].IsBool()) o = d[k].GetBool(); };
     auto fl = [&](const char* k, float& o) { if (d.HasMember(k) && d[k].IsNumber()) o = d[k].GetFloat(); };
+    if (d.HasMember("lang") && d["lang"].IsString()) c.lang = (std::string(d["lang"].GetString()) == "en") ? "en" : "ru";
     b("enabled", c.enabled); b("autoProfile", c.autoProfile); b("autoCal", c.autoCal);
     { float mc = (float)c.minCuts; fl("minCuts", mc); c.minCuts = std::clamp((int)mc, 10, 2000); }
     fl("maxDriftMs", c.maxDriftMs); fl("adaptDrift", c.adaptDrift); fl("adaptiveSign", c.adaptiveSign);
