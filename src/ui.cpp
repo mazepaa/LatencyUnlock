@@ -242,6 +242,6 @@ static void RegisterMain() {
 void LU_RegisterUI() {
     BSML::Register::RegisterSettingsMenu("LatencyUnlock", DidActivate<0>, false);
 #ifdef LU_MAINMENU
-    RegisterMain(&DidActivate<1>);
+    RegisterMain();
 #endif
 }
