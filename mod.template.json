@@ -1,0 +1,17 @@
+{
+  "$schema": "https://raw.githubusercontent.com/QuestPackageManager/QPM.Package/refs/heads/main/mod.template.schema.json",
+  "version": "0.1.0",
+  "id": "LatencyUnlock",
+  "name": "LatencyUnlock",
+  "author": "mazepaa",
+  "porter": null,
+  "packageId": "com.beatgames.beatsaber",
+  "packageVersion": "1.40.8_7379",
+  "description": "Configurable audio latency compensation for Bluetooth audio.",
+  "coverImage": null,
+  "dependencies": [],
+  "modFiles": [],
+  "libraryFiles": [],
+  "fileCopies": [],
+  "copyExtensions": []
+}
