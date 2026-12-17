@@ -1,6 +1,7 @@
 #include "scotland2/shared/modloader.h"
 #include "beatsaber-hook/shared/utils/hooking.hpp"
 #include "beatsaber-hook/shared/utils/il2cpp-utils.hpp"
+#include "beatsaber-hook/shared/utils/il2cpp-functions.hpp"
 #include "GlobalNamespace/AudioTimeSyncController.hpp"
 #include "config.hpp"
 #include "core.hpp"
@@ -13,11 +14,17 @@ void LU_InstallPauseHooks();
 #endif
 
 static modloader::ModInfo modInfo{MOD_ID, VERSION, 0};
-static UnityW<GlobalNamespace::AudioTimeSyncController> g_ats;
+static GlobalNamespace::AudioTimeSyncController* g_ats = nullptr;
+
+static void LU_SetAudioLatency(GlobalNamespace::AudioTimeSyncController* self, float value) {
+    if (!self) return;
+    auto* field = il2cpp_functions::class_get_field_from_name(self->klass, "_audioLatency");
+    if (field) il2cpp_functions::field_set_value(reinterpret_cast<Il2CppObject*>(self), field, &value);
+}
 
 void LU_ApplyLatencyNow() {
     if (!g_ats || !Cfg().enabled) return;
-    (void)il2cpp_utils::SetFieldValue(g_ats.ptr(), "_audioLatency", Cfg().Current() / 1000.0f);
+    LU_SetAudioLatency(g_ats, Cfg().Current() / 1000.0f);
     LuLog.info("live latency apply requested: {} ms", Cfg().Current());
 }
 
@@ -30,18 +37,22 @@ MAKE_HOOK_MATCH(AudioTimeSyncController_StartSong,
     if (!c.enabled) return;
     LU_RefreshDevice();
     float ms = c.Current();
-    auto old = il2cpp_utils::GetFieldValue<float>(self, "_audioLatency");
-    if (old.has_value()) LuLog.info("game _audioLatency before override: {}", old.value());
-    (void)il2cpp_utils::SetFieldValue(self, "_audioLatency", ms / 1000.0f);
+    auto* field = il2cpp_functions::class_get_field_from_name(self->klass, "_audioLatency");
+    if (field) {
+        float old = 0.0f;
+        il2cpp_functions::field_get_value(reinterpret_cast<Il2CppObject*>(self), field, &old);
+        LuLog.info("game _audioLatency before override: {}", old);
+    }
+    LU_SetAudioLatency(self, ms / 1000.0f);
     LuLog.info("device='{}' latency set to {} ms", c.activeDevice, ms);
 }
 
-MOD_EXPORT_FUNC void setup(CModInfo& info) {
+extern "C" __attribute__((visibility("default"))) void setup(CModInfo& info) {
     info = modInfo.to_c();
     Paper::Logger::RegisterFileContextId(MOD_ID);
     LU_LoadConfig();
 }
-MOD_EXPORT_FUNC void late_load() {
+extern "C" __attribute__((visibility("default"))) void late_load() {
     il2cpp_functions::Init();
     INSTALL_HOOK(LuLog, AudioTimeSyncController_StartSong);
 #ifdef LU_UI
