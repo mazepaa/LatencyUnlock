@@ -9,6 +9,7 @@
 #include "UnityEngine/AudioClip.hpp"
 #include "UnityEngine/AudioSource.hpp"
 #include "UnityEngine/AudioSettings.hpp"
+#include "UnityEngine/UI/HorizontalOrVerticalLayoutGroup.hpp"
 #include "TMPro/TextMeshProUGUI.hpp"
 #include "uikit.hpp"
 #include "config.hpp"
@@ -133,7 +134,25 @@ static void Rebuild(Page* pg) {
     LU_RefreshDevice();
 
     const float W = 100.0f;
-    auto root = MakeCol(pg->host, W, false, 2.5f);
+    Col root;
+#ifdef LU_SCROLL
+    // Use the ScrollView's own content layout instead of nesting a second layout group.
+    // The nested group could cause the scroll content to report only the viewport height.
+    root.go = pg->host->get_gameObject();
+    root.t = pg->host;
+    root.width = W;
+    root.spacing = 2.5f;
+    auto scrollLayout = root.go->GetComponent<UnityEngine::UI::HorizontalOrVerticalLayoutGroup*>();
+    if (scrollLayout) {
+        scrollLayout->set_childControlWidth(true);
+        scrollLayout->set_childControlHeight(true);
+        scrollLayout->set_childForceExpandWidth(true);
+        scrollLayout->set_childForceExpandHeight(false);
+        scrollLayout->set_spacing(2.5f);
+    }
+#else
+    root = MakeCol(pg->host, W, false, 2.5f);
+#endif
 
     Text(root, "<b>LatencyUnlock</b>", 9, true, 7.0f);
     Text(root, Muted(T("Компенсация задержки звука Bluetooth-наушников", "Bluetooth headphone audio latency compensation")), 5, true, 3.0f);
