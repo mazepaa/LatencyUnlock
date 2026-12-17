@@ -4,6 +4,7 @@
 #include "beatsaber-hook/shared/utils/il2cpp-functions.hpp"
 #include "GlobalNamespace/AudioTimeSyncController.hpp"
 #include "config.hpp"
+#include "stats.hpp"
 #include "core.hpp"
 
 #ifdef LU_UI
@@ -28,6 +29,39 @@ void LU_ApplyLatencyNow() {
     LuLog.info("live latency apply requested: {} ms", Cfg().Current());
 }
 
+void LU_ApplyAutoStep(bool force) {
+    auto& c = Cfg();
+    auto& s = Stats();
+    if (!force && (!c.autoCal || s.n < c.minCuts)) return;
+    if (s.n < 10) return;
+    float step = LU_SuggestedStepMs();
+    float newDrift = std::clamp(c.adaptDrift + step, -c.maxDriftMs, c.maxDriftMs);
+    float real = newDrift - c.adaptDrift;
+    c.SetCurrent(c.Current() + real, false);
+    c.adaptDrift = newDrift;
+    LU_SaveConfig();
+    LuLog.info("auto-cal: lateness {} ms over {} cuts -> step {} ms, latency now {} ms (drift {})",
+               LU_LatenessMs(), s.n, real, c.Current(), c.adaptDrift);
+    LU_ResetStats();
+    LU_ApplyLatencyNow();
+}
+
+static int g_devOff = -1;
+MAKE_HOOK(ScoreController_HandleNoteWasCut, nullptr, void, Il2CppObject* self, Il2CppObject* nc, void* info) {
+    ScoreController_HandleNoteWasCut(self, nc, info);
+    if (info && g_devOff >= 0) LU_AddCut(*reinterpret_cast<float*>(reinterpret_cast<char*>(info) + g_devOff));
+}
+static void LU_InstallCutHook() {
+    auto* m = il2cpp_utils::FindMethodUnsafe("", "ScoreController", "HandleNoteWasCut", 2);
+    auto* k = il2cpp_utils::GetClassFromName("", "NoteCutInfo");
+    if (!m || !k) { LuLog.warn("auto-cal: ScoreController.HandleNoteWasCut / NoteCutInfo not found, disabled"); return; }
+    auto* f = il2cpp_functions::class_get_field_from_name(k, "timeDeviation");
+    if (!f) { LuLog.warn("auto-cal: NoteCutInfo.timeDeviation not found, disabled"); return; }
+    g_devOff = (int)il2cpp_functions::field_get_offset(f);
+    INSTALL_HOOK_DIRECT(LuLog, ScoreController_HandleNoteWasCut, reinterpret_cast<void*>(m->methodPointer));
+    LuLog.info("auto-cal: cut hook installed (timeDeviation offset {})", g_devOff);
+}
+
 MAKE_HOOK_MATCH(AudioTimeSyncController_StartSong,
                 &GlobalNamespace::AudioTimeSyncController::StartSong, void,
                 GlobalNamespace::AudioTimeSyncController* self, float startTimeOffset) {
@@ -36,6 +70,8 @@ MAKE_HOOK_MATCH(AudioTimeSyncController_StartSong,
     g_ats = self;
     if (!c.enabled) return;
     LU_RefreshDevice();
+    LU_ApplyAutoStep(false);
+    LU_ResetStats();
     float ms = c.Current();
     auto* field = il2cpp_functions::class_get_field_from_name(self->klass, "_audioLatency");
     if (field) {
@@ -55,6 +91,7 @@ extern "C" __attribute__((visibility("default"))) void setup(CModInfo& info) {
 extern "C" __attribute__((visibility("default"))) void late_load() {
     il2cpp_functions::Init();
     INSTALL_HOOK(LuLog, AudioTimeSyncController_StartSong);
+    LU_InstallCutHook();
 #ifdef LU_UI
     LU_RegisterUI();
 #endif

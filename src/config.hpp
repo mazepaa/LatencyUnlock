@@ -19,6 +19,11 @@ static constexpr const char* kCfgPath = "/sdcard/ModData/com.beatgames.beatsaber
 struct LUConfig {
     bool enabled = true;
     bool autoProfile = true;
+    bool autoCal = true;
+    int minCuts = 80;
+    float maxDriftMs = 60.0f;
+    float adaptDrift = 0.0f;
+    float adaptiveSign = 1.0f;
     float panelRight = 2.0f, panelForward = 2.0f, panelDown = 0.2f;
     float latencyMs = 360.0f;
     float tapBiasMs = 30.0f;
@@ -34,9 +39,9 @@ struct LUConfig {
         return latencyMs;
     }
     void SetCurrent(float v, bool manual = true) {
-        (void)manual;
         v = std::clamp(v, 0.0f, 800.0f);
         if (UsingProfile()) profiles[activeDevice] = v; else latencyMs = v;
+        if (manual) adaptDrift = 0.0f;
     }
 };
 inline LUConfig& Cfg() { static LUConfig c; return c; }
@@ -47,6 +52,11 @@ inline void LU_SaveConfig() {
     auto& a = d.GetAllocator();
     d.AddMember("enabled", c.enabled, a);
     d.AddMember("autoProfile", c.autoProfile, a);
+    d.AddMember("autoCal", c.autoCal, a);
+    d.AddMember("minCuts", c.minCuts, a);
+    d.AddMember("maxDriftMs", c.maxDriftMs, a);
+    d.AddMember("adaptDrift", c.adaptDrift, a);
+    d.AddMember("adaptiveSign", c.adaptiveSign, a);
     d.AddMember("panelRight", c.panelRight, a);
     d.AddMember("panelForward", c.panelForward, a);
     d.AddMember("panelDown", c.panelDown, a);
@@ -84,11 +94,14 @@ inline void LU_LoadConfig() {
     if (d.HasParseError() || !d.IsObject()) { LU_SaveConfig(); return; }
     auto b = [&](const char* k, bool& o) { if (d.HasMember(k) && d[k].IsBool()) o = d[k].GetBool(); };
     auto fl = [&](const char* k, float& o) { if (d.HasMember(k) && d[k].IsNumber()) o = d[k].GetFloat(); };
-    b("enabled", c.enabled); b("autoProfile", c.autoProfile);
+    b("enabled", c.enabled); b("autoProfile", c.autoProfile); b("autoCal", c.autoCal);
+    { float mc = (float)c.minCuts; fl("minCuts", mc); c.minCuts = std::clamp((int)mc, 10, 2000); }
+    fl("maxDriftMs", c.maxDriftMs); fl("adaptDrift", c.adaptDrift); fl("adaptiveSign", c.adaptiveSign);
     fl("panelRight", c.panelRight); fl("panelForward", c.panelForward); fl("panelDown", c.panelDown);
     fl("latencyMs", c.latencyMs); fl("tapBiasMs", c.tapBiasMs);
     c.latencyMs = std::clamp(c.latencyMs, 0.0f, 800.0f);
     c.tapBiasMs = std::clamp(c.tapBiasMs, -200.0f, 200.0f);
+    c.maxDriftMs = std::clamp(c.maxDriftMs, 0.0f, 200.0f);
     if (d.HasMember("profiles") && d["profiles"].IsObject())
         for (auto& m : d["profiles"].GetObject())
             if (m.value.IsNumber()) c.profiles[m.name.GetString()] = std::clamp(m.value.GetFloat(), 0.0f, 800.0f);
