@@ -29,6 +29,7 @@ void LU_ApplyLatencyNow() {
     LuLog.info("live latency apply requested: {} ms", Cfg().Current());
 }
 
+// Moves the latency by half of the average hit offset (max 10 ms per step, max maxDriftMs from the manual value).
 void LU_ApplyAutoStep(bool force) {
     auto& c = Cfg();
     auto& s = Stats();
@@ -37,7 +38,7 @@ void LU_ApplyAutoStep(bool force) {
     float step = LU_SuggestedStepMs();
     float newDrift = std::clamp(c.adaptDrift + step, -c.maxDriftMs, c.maxDriftMs);
     float real = newDrift - c.adaptDrift;
-    c.SetCurrent(c.Current() + real, false);
+    c.SetCurrent(c.Current() + real, /*manual=*/false);
     c.adaptDrift = newDrift;
     LU_SaveConfig();
     LuLog.info("auto-cal: lateness {} ms over {} cuts -> step {} ms, latency now {} ms (drift {})",
@@ -46,6 +47,8 @@ void LU_ApplyAutoStep(bool force) {
     LU_ApplyLatencyNow();
 }
 
+// ---- hit-timing collection ----
+// Found by name at runtime, so a wrong class/method name only disables auto-calibration (see log).
 static int g_devOff = -1;
 MAKE_HOOK(ScoreController_HandleNoteWasCut, nullptr, void, Il2CppObject* self, Il2CppObject* nc, void* info) {
     ScoreController_HandleNoteWasCut(self, nc, info);
@@ -57,6 +60,7 @@ static void LU_InstallCutHook() {
     if (!m || !k) { LuLog.warn("auto-cal: ScoreController.HandleNoteWasCut / NoteCutInfo not found, disabled"); return; }
     auto* f = il2cpp_functions::class_get_field_from_name(k, "timeDeviation");
     if (!f) { LuLog.warn("auto-cal: NoteCutInfo.timeDeviation not found, disabled"); return; }
+    // NoteCutInfo is a value type: field offsets are relative to its unboxed data.
     g_devOff = (int)il2cpp_functions::field_get_offset(f);
     INSTALL_HOOK_DIRECT(LuLog, ScoreController_HandleNoteWasCut, reinterpret_cast<void*>(m->methodPointer));
     LuLog.info("auto-cal: cut hook installed (timeDeviation offset {})", g_devOff);
@@ -70,7 +74,7 @@ MAKE_HOOK_MATCH(AudioTimeSyncController_StartSong,
     g_ats = self;
     if (!c.enabled) return;
     LU_RefreshDevice();
-    LU_ApplyAutoStep(false);
+    LU_ApplyAutoStep(false);   // uses the stats of the previous map
     LU_ResetStats();
     float ms = c.Current();
     auto* field = il2cpp_functions::class_get_field_from_name(self->klass, "_audioLatency");
