@@ -18,7 +18,7 @@
   },
   "dependencies": [
     {"id": "beatsaber-hook", "versionRange": "^6.4.1", "additionalData": {}},
-    {"id": "bs-cordl", "versionRange": "^4000.0.0", "additionalData": {"includeQmod": false}},
+    {"id": "bs-cordl", "versionRange": "^4004.0.0", "additionalData": {"includeQmod": false}},
     {"id": "scotland2", "versionRange": "^0.1.6", "additionalData": {"includeQmod": false, "private": true}},
     {"id": "paper2_scotland2", "versionRange": "^4.6.4", "additionalData": {}},
     {"id": "bsml", "versionRange": "^0.4.50", "additionalData": {}}
