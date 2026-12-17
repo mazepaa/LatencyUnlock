@@ -10,7 +10,7 @@
   "description": "Configurable audio latency compensation for Bluetooth audio.",
   "coverImage": null,
   "dependencies": [],
-  "modFiles": [],
+  "modFiles": ["libLatencyUnlock.so"],
   "libraryFiles": [],
   "fileCopies": [],
   "copyExtensions": []
