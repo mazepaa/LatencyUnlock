@@ -1,5 +1,5 @@
-// LatencyUnlock settings page: Settings -> Mods -> LatencyUnlock
-// Sections: Main (on/off, profiles, auto-calibration), Delay (number, buttons), Tap calibration.
+// LatencyUnlock pages: Settings -> Mods -> LatencyUnlock and (optionally) the main-menu "Mods" list.
+// Both show the same content. The content is rebuilt on every activation and on language change.
 #include "bsml/shared/BSML.hpp"
 #include "bsml/shared/BSML-Lite.hpp"
 #include "HMUI/ViewController.hpp"
@@ -33,8 +33,9 @@ static void SetLatency(float v) {
 }
 static void Nudge(float d) { SetLatency(Cfg().Current() + d); }
 
+// ---- tap calibration ----
 static constexpr int kBeats = 12;
-static constexpr double kInterval = 1.0;
+static constexpr double kInterval = 1.0;   // 60 BPM: works for latencies up to ~750 ms
 static constexpr double kLead = 1.5;
 static bool g_running = false;
 static double g_start = 0;
@@ -70,110 +71,175 @@ static void StartCalib() {
     g_running = true;
     LU_RefreshDevice();
     RefreshAll();
-    CalStatus("Слушай щелчки и жми <b>TAP</b> в такт (12 штук)");
+    CalStatus(T("Слушай щелчки и жми TAP в такт (12 штук)", "Listen to the clicks and press TAP in time (12 clicks)"));
 }
 
 static void OnTap() {
     if (!g_running) return;
     g_taps.push_back(UnityEngine::AudioSettings::get_dspTime());
-    CalStatus("Тапов: <b>" + std::to_string(g_taps.size()) + "</b>. Потом жми «Применить»");
+    CalStatus(std::string(T("Тапов: ", "Taps: ")) + std::to_string(g_taps.size()) +
+              T(". Потом жми «Применить»", ". Then press Apply"));
 }
 
 static void FinishCalib() {
-    if (!g_running) { CalStatus("Сначала нажми «Старт»"); return; }
+    if (!g_running) { CalStatus(T("Сначала нажми «Старт»", "Press Start first")); return; }
     g_running = false;
     std::vector<double> offs;
     for (double t : g_taps) {
         double rel = t - g_start;
-        if (rel < 2 * kInterval - 0.3) continue;
+        if (rel < 2 * kInterval - 0.3) continue;      // skip the first two beats (warm-up)
         double o = std::fmod(rel, kInterval);
-        if (o > kInterval - 0.25) o -= kInterval;
+        if (o > kInterval - 0.25) o -= kInterval;      // slightly early taps wrap to negative
         offs.push_back(o);
     }
     if (offs.size() < 4) {
-        CalStatus(std::string("<color=") + kWarn + ">Мало тапов (" + std::to_string(offs.size()) + "), повтори тест</color>");
+        CalStatus(std::string("<color=") + kWarn + ">" + T("Мало тапов, повтори тест", "Too few taps, run the test again") + "</color>");
         return;
     }
     std::sort(offs.begin(), offs.end());
     double med = offs[offs.size() / 2];
     float est = std::clamp((float)(med * 1000.0) + Cfg().tapBiasMs, 0.0f, 800.0f);
     SetLatency(est);
-    char b[200];
-    snprintf(b, sizeof b, "<color=%s>Готово:</color> %.0f мс%s", kAccent, est,
-             Cfg().UsingProfile() ? " (сохранено для этих наушников)" : "");
+    char b[240];
+    snprintf(b, sizeof b, "<color=%s>%s</color> %.0f %s%s", kAccent, T("Готово:", "Done:"), est, T("мс", "ms"),
+             Cfg().UsingProfile() ? T(" (сохранено для этих наушников)", " (saved for these headphones)") : "");
     CalStatus(b);
     LuLog.info("calibration: median offset {} ms -> {} ms", med * 1000.0, est);
 }
 
-static void Hint(UnityEngine::Transform* t, const char* s) { Text(t, Muted(s)); }
+// ---- page ----
+struct Page {
+    UnityW<UnityEngine::GameObject> root;
+    UnityEngine::Transform* host = nullptr;
+};
 
-static void BuildPage(UnityEngine::Transform* parent) {
-#ifdef LU_SCROLL
-    auto host = BSML::Lite::CreateScrollableSettingsContainer(parent)->get_transform();
-#else
-    auto host = parent;
-#endif
-    auto root = BSML::Lite::CreateVerticalLayoutGroup(host);
-    root->set_spacing(2.5f);
-    auto rt = root->get_transform();
+static void Rebuild(Page* pg);
 
-    Text(rt, "<size=160%><b>LatencyUnlock</b></size>");
-    Text(rt, Muted("Компенсация задержки звука Bluetooth-наушников в Beat Saber"));
-
-    auto main = Card(rt, 100);
-    Text(main, Title("ОСНОВНОЕ"));
-    BSML::Lite::CreateToggle(main, "Включить мод", Cfg().enabled, [](bool v) {
-        Cfg().enabled = v; LU_SaveConfig(); if (v) LU_ApplyLatencyNow();
-    });
-    Hint(main, "Выключено: звук работает как в обычной игре.");
-    BSML::Lite::CreateToggle(main, "Своя задержка для каждых наушников", Cfg().autoProfile, [](bool v) {
-        Cfg().autoProfile = v; LU_RefreshDevice(); LU_SaveConfig(); LU_ApplyLatencyNow(); RefreshAll();
-    });
-    Hint(main, "Мод узнаёт подключённые Bluetooth-наушники и помнит задержку для каждых.");
-    BSML::Lite::CreateToggle(main, "Авто-подстройка по ходу игры", Cfg().autoCal, [](bool v) {
-        Cfg().autoCal = v; LU_SaveConfig();
-    });
-    Hint(main, "По твоим попаданиям мод чуть корректирует задержку перед следующей картой.");
-
-    auto delay = Card(rt, 100);
-    Text(delay, Title("ЗАДЕРЖКА ЗВУКА"));
-    g_big = Text(delay, Big(Cfg().Current()));
-    g_dev = Text(delay, DeviceLine());
-    auto row = BSML::Lite::CreateHorizontalLayoutGroup(delay);
-    row->set_spacing(1.0f);
-    auto br = row->get_transform();
-    Btn(br, "-10", []() { Nudge(-10); }, 14);
-    Btn(br, "-5", []() { Nudge(-5); }, 14);
-    Btn(br, "-1", []() { Nudge(-1); }, 14);
-    Btn(br, "+1", []() { Nudge(1); }, 14);
-    Btn(br, "+5", []() { Nudge(5); }, 14);
-    Btn(br, "+10", []() { Nudge(10); }, 14);
-    auto row2 = BSML::Lite::CreateHorizontalLayoutGroup(delay);
-    row2->set_spacing(1.0f);
-    auto br2 = row2->get_transform();
-    Btn(br2, "-50", []() { Nudge(-50); }, 22);
-    Btn(br2, "Сбросить (360)", []() { SetLatency(360.0f); }, 38);
-    Btn(br2, "+50", []() { Nudge(50); }, 22);
-    Hint(delay, "Звук слышен позже, чем нужно: увеличь. Раньше: уменьши. Максимум 800 мс.");
-
-    auto cal = Card(rt, 100);
-    Text(cal, Title("КАЛИБРОВКА ТАПАМИ"));
-    Hint(cal, "Жми TAP в такт щелчкам, мод сам вычислит задержку и сохранит её.");
-    auto crow = BSML::Lite::CreateHorizontalLayoutGroup(cal);
-    crow->set_spacing(1.0f);
-    auto cr = crow->get_transform();
-    Btn(cr, "Старт", []() { StartCalib(); }, 24);
-    Btn(cr, "TAP", []() { OnTap(); }, 30, 12);
-    Btn(cr, "Применить", []() { FinishCalib(); }, 30);
-    g_cal = Text(cal, Muted("Нажми «Старт»"));
+static void SetLang(Page* pg, const char* lang) {
+    if (Cfg().lang == lang) return;
+    Cfg().lang = lang;
+    LU_SaveConfig();
+    Rebuild(pg);
 }
 
-static void DidActivateSettings(HMUI::ViewController* self, bool firstActivation, bool, bool) {
+static std::string LangLabel(const char* name, bool active) {
+    return active ? std::string("<b><color=") + kAccent + ">" + name + "</color></b>" : std::string(name);
+}
+
+static void Rebuild(Page* pg) {
+    if (!pg->host) return;
+    if (pg->root) UnityEngine::Object::Destroy(pg->root.ptr());
     LU_RefreshDevice();
-    if (firstActivation) BuildPage(self->get_transform());
-    RefreshAll();
+
+    const float W = 100.0f;
+    auto root = MakeCol(pg->host, W, false, 2.5f);
+
+    Text(root, "<b>LatencyUnlock</b>", 9, true, 7.0f);
+    Text(root, Muted(T("Компенсация задержки звука Bluetooth-наушников", "Bluetooth headphone audio latency compensation")), 5, true, 3.0f);
+
+    // --- Language ---
+    {
+        auto c = MakeCol(root.t, W, true);
+        Text(c, Title(T("ЯЗЫК", "LANGUAGE")), 6, true, 3.6f);
+        auto r = Row(c, 9);
+        Btn(r, LangLabel("Русский", Cfg().lang == "ru"), [pg]() { SetLang(pg, "ru"); }, 30);
+        Btn(r, LangLabel("English", Cfg().lang == "en"), [pg]() { SetLang(pg, "en"); }, 30);
+        c.Finish();
+        root.Add(c.Height());
+    }
+
+    // --- General ---
+    {
+        auto c = MakeCol(root.t, W, true);
+        Text(c, Title(T("ОСНОВНОЕ", "GENERAL")), 6, true, 3.6f);
+        Toggle(c, T("Включить мод", "Enable mod"), Cfg().enabled, [](bool v) {
+            Cfg().enabled = v; LU_SaveConfig(); if (v) LU_ApplyLatencyNow();
+        });
+        Text(c, Muted(T("Выключено: звук работает как в обычной игре.", "Off: audio works as in the stock game.")), 8, true, 2.8f);
+        Toggle(c, T("Своя задержка для каждых наушников", "Separate delay per headphones"), Cfg().autoProfile, [](bool v) {
+            Cfg().autoProfile = v; LU_RefreshDevice(); LU_SaveConfig(); LU_ApplyLatencyNow(); RefreshAll();
+        });
+        Text(c, Muted(T("Мод запоминает задержку для каждых Bluetooth-наушников.", "The mod remembers the delay for each Bluetooth device.")), 8, true, 2.8f);
+        Toggle(c, T("Авто-подстройка по ходу игры", "Auto-adjust while playing"), Cfg().autoCal, [](bool v) {
+            Cfg().autoCal = v; LU_SaveConfig();
+        });
+        Text(c, Muted(T("Мод чуть корректирует задержку по твоим попаданиям.", "The mod nudges the delay based on your hits.")), 8, true, 2.8f);
+        c.Finish();
+        root.Add(c.Height());
+    }
+
+    // --- Delay ---
+    {
+        auto c = MakeCol(root.t, W, true);
+        Text(c, Title(T("ЗАДЕРЖКА ЗВУКА", "AUDIO DELAY")), 6, true, 3.6f);
+        g_big = Text(c, Big(Cfg().Current()), 14);
+        g_dev = Text(c, DeviceLine(), 5, true, 3.0f);
+        auto r1 = Row(c, 9);
+        Btn(r1, "-10", []() { Nudge(-10); }, 14);
+        Btn(r1, "-5", []() { Nudge(-5); }, 14);
+        Btn(r1, "-1", []() { Nudge(-1); }, 14);
+        Btn(r1, "+1", []() { Nudge(1); }, 14);
+        Btn(r1, "+5", []() { Nudge(5); }, 14);
+        Btn(r1, "+10", []() { Nudge(10); }, 14);
+        auto r2 = Row(c, 9);
+        Btn(r2, "-50", []() { Nudge(-50); }, 22);
+        Btn(r2, T("Сбросить (360)", "Reset (360)"), []() { SetLatency(360.0f); }, 38);
+        Btn(r2, "+50", []() { Nudge(50); }, 22);
+        Text(c, Muted(T("Звук запаздывает: увеличь. Опережает: уменьши. Максимум 800 мс.",
+                        "Audio is late: increase. Audio is early: decrease. Max 800 ms.")), 8, true, 2.8f);
+        c.Finish();
+        root.Add(c.Height());
+    }
+
+    // --- Calibration ---
+    {
+        auto c = MakeCol(root.t, W, true);
+        Text(c, Title(T("КАЛИБРОВКА ТАПАМИ", "TAP CALIBRATION")), 6, true, 3.6f);
+        Text(c, Muted(T("Жми TAP в такт щелчкам, мод сам найдёт задержку и сохранит её.",
+                        "Press TAP in time with the clicks; the mod finds the delay and saves it.")), 8, true, 2.8f);
+        auto r = Row(c, 11);
+        Btn(r, T("Старт", "Start"), []() { StartCalib(); }, 24);
+        Btn(r, "TAP", []() { OnTap(); }, 30, 11);
+        Btn(r, T("Применить", "Apply"), []() { FinishCalib(); }, 30);
+        g_cal = Text(c, Muted(T("Нажми «Старт»", "Press Start")), 6, true, 3.0f);
+        c.Finish();
+        root.Add(c.Height());
+    }
+
+    root.Finish();
+    pg->root = root.go;
 }
+
+template <int Id>
+static void DidActivate(HMUI::ViewController* self, bool firstActivation, bool, bool) {
+    static Page pg;
+    if (firstActivation || !pg.host) {
+#ifdef LU_SCROLL
+        pg.host = BSML::Lite::CreateScrollableSettingsContainer(self->get_transform())->get_transform();
+#else
+        pg.host = self->get_transform();
+#endif
+    }
+    Rebuild(&pg);
+}
+
+#ifdef LU_MAINMENU
+// Compiles against whichever RegisterMainMenu overload BSML actually has; if none matches, the entry is skipped.
+template <class F>
+static void RegisterMain(F f) {
+    if constexpr (requires { BSML::Register::RegisterMainMenu("LatencyUnlock", "Bluetooth audio latency", f); }) {
+        BSML::Register::RegisterMainMenu("LatencyUnlock", "Bluetooth audio latency", f);
+    } else if constexpr (requires { BSML::Register::RegisterMainMenu(std::string("LatencyUnlock"), std::string("Bluetooth audio latency"), f); }) {
+        BSML::Register::RegisterMainMenu(std::string("LatencyUnlock"), std::string("Bluetooth audio latency"), f);
+    } else {
+        LuLog.warn("RegisterMainMenu overload not found, main-menu entry skipped");
+    }
+}
+#endif
 
 void LU_RegisterUI() {
-    BSML::Register::RegisterSettingsMenu("LatencyUnlock", DidActivateSettings, false);
+    BSML::Register::RegisterSettingsMenu("LatencyUnlock", DidActivate<0>, false);
+#ifdef LU_MAINMENU
+    RegisterMain(&DidActivate<1>);
+#endif
 }
