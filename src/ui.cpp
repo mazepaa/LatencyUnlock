@@ -14,6 +14,7 @@
 #include "uikit.hpp"
 #include "config.hpp"
 #include "core.hpp"
+#include <algorithm>
 #include <vector>
 #include <cmath>
 
@@ -232,7 +233,7 @@ static void Rebuild(Page* pg) {
         Btn(r1, "+10", []() { Nudge(10); }, 14);
         auto r2 = Row(c, 9);
         Btn(r2, "-50", []() { Nudge(-50); }, 22);
-        Btn(r2, T("Сбросить (360)", "Reset (360)"), []() { SetLatency(360.0f); }, 38);
+        Btn(r2, T("Сбросить", "Reset"), []() { SetLatency(0.0f); }, 38);
         Btn(r2, "+50", []() { Nudge(50); }, 22);
         Text(c, Muted(T("Звук запаздывает: увеличь. Опережает: уменьши. Максимум 800 мс.",
                         "Audio is late: increase. Audio is early: decrease. Max 800 ms.")), 8, true, 2.8f);
