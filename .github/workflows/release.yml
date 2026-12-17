@@ -1,0 +1,81 @@
+name: Publish LatencyUnlock v1.0.0
+
+on:
+  push:
+    branches:
+      - release/v1.0.0
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout release source
+        uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Setup Ninja
+        uses: seanmiddleditch/gha-setup-ninja@v4
+
+      - name: Setup Android NDK
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r27c
+          link-to-sdk: true
+
+      - name: Install QPM CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.local/bin" "$RUNNER_TEMP/qpm"
+          curl -fL "https://github.com/QuestPackageManager/QPM.CLI/releases/download/v1.5.12/qpm-linux-x64.zip" -o "$RUNNER_TEMP/qpm/qpm.zip"
+          unzip -q "$RUNNER_TEMP/qpm/qpm.zip" -d "$RUNNER_TEMP/qpm/unpacked"
+          QPM_BIN="$(find "$RUNNER_TEMP/qpm/unpacked" -type f -name qpm -print -quit)"
+          test -n "$QPM_BIN"
+          install -m 0755 "$QPM_BIN" "$HOME/.local/bin/qpm"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          qpm --version
+
+      - name: Restore dependencies
+        run: qpm restore
+
+      - name: Build native library
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -B build
+          cmake --build build
+
+      - name: Package QMOD
+        run: qpm qmod zip
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          cat > release-notes.md <<'EOF'
+          ## LatencyUnlock 1.0.0
+
+          First stable release for Beat Saber Quest 1.40.8.
+
+          ### Features
+          - Bluetooth audio latency compensation.
+          - Per-device Bluetooth latency profiles.
+          - Manual latency adjustment with fine and coarse controls.
+          - Tap calibration with a 3-2-1 count-in and 20 timing taps.
+          - Optional automatic adjustment based on hit statistics.
+          - English default interface with Russian language option.
+          - Scrollable settings and Mods menu entry.
+          - Reset latency to 0 ms.
+
+          ### Installation
+          Install the attached `LatencyUnlock.qmod` using MBF / your Quest mod installer.
+          EOF
+          gh release create v1.0.0 LatencyUnlock.qmod \
+            --target "$GITHUB_SHA" \
+            --title "LatencyUnlock v1.0.0" \
+            --notes-file release-notes.md
