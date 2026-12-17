@@ -1,0 +1,35 @@
+cmake_minimum_required(VERSION 3.22)
+include(qpm_defines.cmake)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
+project(${COMPILE_ID})
+
+option(LU_UI "Settings menu + calibration (needs BSML)" ON)
+option(LU_SETUPTAB "Quick -/+ panel in the song selection screen (needs LU_UI)" OFF)
+option(LU_PAUSE "Panel in the pause menu (needs LU_UI)" ON)
+
+add_library(${COMPILE_ID} SHARED src/main.cpp)
+target_include_directories(${COMPILE_ID} PRIVATE src)
+if(LU_UI)
+  target_sources(${COMPILE_ID} PRIVATE src/ui.cpp)
+  target_compile_definitions(${COMPILE_ID} PRIVATE LU_UI=1)
+  if(LU_PAUSE)
+    target_sources(${COMPILE_ID} PRIVATE src/pause.cpp)
+    target_compile_definitions(${COMPILE_ID} PRIVATE LU_PAUSE=1)
+  endif()
+  if(LU_SETUPTAB)
+    target_compile_definitions(${COMPILE_ID} PRIVATE LU_SETUPTAB=1)
+  endif()
+endif()
+
+target_include_directories(${COMPILE_ID} PRIVATE .)
+target_include_directories(${COMPILE_ID} SYSTEM PRIVATE ${EXTERN_DIR}/includes)
+target_include_directories(${COMPILE_ID} PRIVATE ${SHARED_DIR})
+
+target_compile_definitions(${COMPILE_ID} PRIVATE MOD_ID="${MOD_ID}" VERSION="${MOD_VERSION}")
+target_compile_options(${COMPILE_ID} PRIVATE -frtti -fexceptions -fPIE -O2)
+
+include(extern.cmake)
