@@ -7,7 +7,8 @@
 #include "core.hpp"
 
 static TMPro::TextMeshProUGUI* g_deviceText = nullptr;
-static void DidActivate(HMUI::ViewController* self, bool firstActivation, bool addedToHierarchy, bool screenSystemEnabling) {\n    (void)addedToHierarchy; (void)screenSystemEnabling;
+static void DidActivate(HMUI::ViewController* self, bool firstActivation, bool addedToHierarchy, bool screenSystemEnabling) {
+    (void)addedToHierarchy; (void)screenSystemEnabling;
     LU_RefreshDevice();
     std::string device = Cfg().activeDevice.empty() ? "Bluetooth output not detected; using default profile"
                                                     : "Device: " + Cfg().activeDevice;
