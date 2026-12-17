@@ -36,3 +36,5 @@ target_compile_definitions(${COMPILE_ID} PRIVATE MOD_ID="${MOD_ID}" VERSION="${M
 target_compile_options(${COMPILE_ID} PRIVATE -frtti -fexceptions -O2)
 
 include(extern.cmake)
+
+target_link_libraries(${COMPILE_ID} PRIVATE log android)
