@@ -1,0 +1,49 @@
+{
+  "configVersion": "2.0.0",
+  "id": "latencyunlock",
+  "version": "0.1.0",
+  "additionalData": {
+    "description": "Configurable audio latency compensation for Bluetooth audio.",
+    "author": "mazepaa",
+    "url": "https://github.com/mazepaa/LatencyUnlock"
+  },
+  "workspace": {
+    "ndk": "^27.2.12479018",
+    "cmake": true,
+    "toolchainOut": "toolchain.json",
+    "outBinaries": ["build/libLatencyUnlock.so"]
+  },
+  "qmod": {
+    "id": "LatencyUnlock",
+    "template": "mod.template.json",
+    "output": "LatencyUnlock.qmod",
+    "searchDirs": ["build", "extern/libs"],
+    "includeFiles": []
+  },
+  "dependencies": {
+    "beatsaber-hook": {
+      "versionRange": "^6.4.1",
+      "qmod": "required"
+    },
+    "bs-cordl": {
+      "versionRange": "^4000.0.0",
+      "qmod": "none"
+    },
+    "paper2_scotland2": {
+      "versionRange": "^4.6.4",
+      "qmod": "required"
+    },
+    "bsml": {
+      "versionRange": "^0.4.50",
+      "qmod": "required"
+    }
+  },
+  "devDependencies": {
+    "scotland2": {
+      "versionRange": "^0.1.6",
+      "qmod": "none"
+    }
+  },
+  "dependenciesDirectory": "extern",
+  "sharedDirectory": "shared"
+}
