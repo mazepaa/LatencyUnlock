@@ -3,8 +3,6 @@
 #include <map>
 #include <cstdio>
 #include <algorithm>
-#include <vector>
-#include <cerrno>
 #include <sys/stat.h>
 #include <unistd.h>
 #include "paper2_scotland2/shared/logger.hpp"
@@ -18,7 +16,7 @@ static constexpr const char* kCfgPath = "/sdcard/ModData/com.beatgames.beatsaber
 
 struct LUConfig {
     bool enabled = true;
-    std::string lang = "ru";      // UI language: "ru" or "en"
+    std::string lang = "en";      // Default UI language: English
     bool autoProfile = true;
     bool autoCal = true;          // auto-correct latency from hit timing (applied before the next map)
     int minCuts = 80;             // cuts needed before auto-correction acts
@@ -97,7 +95,7 @@ inline void LU_LoadConfig() {
     if (d.HasParseError() || !d.IsObject()) { LU_SaveConfig(); return; }
     auto b = [&](const char* k, bool& o) { if (d.HasMember(k) && d[k].IsBool()) o = d[k].GetBool(); };
     auto fl = [&](const char* k, float& o) { if (d.HasMember(k) && d[k].IsNumber()) o = d[k].GetFloat(); };
-    if (d.HasMember("lang") && d["lang"].IsString()) c.lang = (std::string(d["lang"].GetString()) == "en") ? "en" : "ru";
+    if (d.HasMember("lang") && d["lang"].IsString()) c.lang = (std::string(d["lang"].GetString()) == "ru") ? "ru" : "en";
     b("enabled", c.enabled); b("autoProfile", c.autoProfile); b("autoCal", c.autoCal);
     { float mc = (float)c.minCuts; fl("minCuts", mc); c.minCuts = std::clamp((int)mc, 10, 2000); }
     fl("maxDriftMs", c.maxDriftMs); fl("adaptDrift", c.adaptDrift); fl("adaptiveSign", c.adaptiveSign);
