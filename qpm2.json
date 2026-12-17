@@ -36,6 +36,10 @@
     "bsml": {
       "versionRange": "^0.4.50",
       "qmod": "required"
+    },
+    "custom-types": {
+      "versionRange": "^0.18.3",
+      "qmod": "required"
     }
   },
   "devDependencies": {
