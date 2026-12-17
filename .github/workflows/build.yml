@@ -19,6 +19,9 @@ jobs:
         with:
           submodules: true
 
+      - name: Apply uploaded LatencyUnlock patch
+        run: unzip -o patch/LatencyUnlock-patch.zip -d .
+
       - name: Setup Ninja
         uses: seanmiddleditch/gha-setup-ninja@v4
 
