@@ -11,7 +11,10 @@ option(LU_UI "Settings menu + calibration (needs BSML)" ON)
 option(LU_SETUPTAB "Quick -/+ panel in the song selection screen (needs LU_UI)" OFF)
 option(LU_PAUSE "Panel in the pause menu (needs LU_UI)" ON)
 
-add_library(${COMPILE_ID} SHARED src/main.cpp)
+file(GLOB_RECURSE INLINE_HOOK_C ${EXTERN_DIR}/includes/beatsaber-hook/shared/inline-hook/*.c)
+file(GLOB_RECURSE INLINE_HOOK_CPP ${EXTERN_DIR}/includes/beatsaber-hook/shared/inline-hook/*.cpp)
+
+add_library(${COMPILE_ID} SHARED src/main.cpp ${INLINE_HOOK_C} ${INLINE_HOOK_CPP})
 target_include_directories(${COMPILE_ID} PRIVATE src)
 if(LU_UI)
   target_sources(${COMPILE_ID} PRIVATE src/ui.cpp)
