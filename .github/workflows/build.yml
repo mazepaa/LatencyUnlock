@@ -2,7 +2,9 @@ name: Build QMOD
 
 on:
   push:
+    branches: [main]
   pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -12,11 +14,42 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: seanbudd/qpm-action@main
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Setup Ninja
+        uses: seanmiddleditch/gha-setup-ninja@v4
+
+      - name: Setup Android NDK
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r27c
+          link-to-sdk: true
+
+      - name: Setup QPM and restore dependencies
+        uses: Fernthedev/qpm-action@main
         with:
           workflow_token: ${{ secrets.GITHUB_TOKEN }}
-          qpm_qmod: LatencyUnlock.qmod
-          qpm_release_bin: true
-          qpm_debug_bin: false
-          qpm_qmod_ndk: true
+          restore: true
+          cache: true
+          publish: false
+
+      - name: Build and package QMOD
+        shell: pwsh
+        run: qpm s qmod
+
+      - name: Upload QMOD
+        uses: actions/upload-artifact@v4
+        with:
+          name: LatencyUnlock-QMOD
+          path: LatencyUnlock.qmod
+          if-no-files-found: error
+
+      - name: Upload native library
+        uses: actions/upload-artifact@v4
+        with:
+          name: LatencyUnlock-native
+          path: build/libLatencyUnlock.so
+          if-no-files-found: warn
