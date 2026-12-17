@@ -36,9 +36,9 @@ static void SetLatency(float v) {
 static void Nudge(float d) { SetLatency(Cfg().Current() + d); }
 
 // ---- tap calibration ----
-static constexpr int kBeats = 12;
+static constexpr int kBeats = 20;
 static constexpr double kInterval = 1.0;   // 60 BPM: works for latencies up to ~750 ms
-static constexpr double kLead = 1.5;
+static constexpr double kLead = 4.0;       // three-beat audible countdown before the first tap
 static bool g_running = false;
 static double g_start = 0;
 static std::vector<double> g_taps;
@@ -62,6 +62,14 @@ static void StartCalib() {
     auto clip = MakeClick();
     double now = UnityEngine::AudioSettings::get_dspTime();
     g_start = now + kLead;
+    // Audible 3-2-1 count-in. TAP input stays locked until the first regular beat.
+    for (int i = 1; i <= 3; i++) {
+        auto countSrc = g_go->AddComponent<UnityEngine::AudioSource*>();
+        countSrc->set_playOnAwake(false);
+        countSrc->set_clip(clip);
+        countSrc->set_volume(0.55f);
+        countSrc->PlayScheduled(now + i);
+    }
     for (int i = 0; i < kBeats; i++) {
         auto src = g_go->AddComponent<UnityEngine::AudioSource*>();
         src->set_playOnAwake(false);
@@ -73,14 +81,26 @@ static void StartCalib() {
     g_running = true;
     LU_RefreshDevice();
     RefreshAll();
-    CalStatus(T("Слушай щелчки и жми TAP в такт (12 штук)", "Listen to the clicks and press TAP in time (12 clicks)"));
+    CalStatus(T("Отсчёт 3–2–1, затем 20 тапов. Жми TAP в такт щелчкам.",
+                "Countdown 3-2-1, then 20 taps. Press TAP in time with the clicks."));
 }
 
 static void OnTap() {
     if (!g_running) return;
-    g_taps.push_back(UnityEngine::AudioSettings::get_dspTime());
-    CalStatus(std::string(T("Тапов: ", "Taps: ")) + std::to_string(g_taps.size()) +
-              T(". Потом жми «Применить»", ". Then press Apply"));
+    const double now = UnityEngine::AudioSettings::get_dspTime();
+    if (now < g_start) {
+        CalStatus(T("Подожди окончания отсчёта 3–2–1", "Wait for the 3-2-1 countdown"));
+        return;
+    }
+    if (g_taps.size() >= kBeats) {
+        CalStatus(T("Все 20 тапов собраны. Нажми «Применить».", "All 20 taps recorded. Press Apply."));
+        return;
+    }
+    g_taps.push_back(now);
+    CalStatus(std::string(T("Тапов: ", "Taps: ")) + std::to_string(g_taps.size()) + "/20" +
+              (g_taps.size() == kBeats
+                   ? T(". Готово — нажми «Применить».", ". Complete — press Apply.")
+                   : T(". Продолжай в такт.", ". Keep tapping in time.")));
 }
 
 static void FinishCalib() {
