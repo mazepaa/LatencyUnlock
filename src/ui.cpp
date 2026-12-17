@@ -1,13 +1,13 @@
 #include "bsml/shared/BSML.hpp"
 #include "bsml/shared/BSML-Lite.hpp"
-#include "UnityEngine/GameObject.hpp"
+#include "HMUI/ViewController.hpp"
 #include "UnityEngine/Transform.hpp"
 #include "TMPro/TextMeshProUGUI.hpp"
 #include "config.hpp"
 #include "core.hpp"
 
 static TMPro::TextMeshProUGUI* g_deviceText = nullptr;
-static void DidActivate(UnityEngine::GameObject* self, bool firstActivation) {
+static void DidActivate(HMUI::ViewController* self, bool firstActivation, bool addedToHierarchy, bool screenSystemEnabling) {\n    (void)addedToHierarchy; (void)screenSystemEnabling;
     LU_RefreshDevice();
     std::string device = Cfg().activeDevice.empty() ? "Bluetooth output not detected; using default profile"
                                                     : "Device: " + Cfg().activeDevice;
