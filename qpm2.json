@@ -1,7 +1,7 @@
 {
   "configVersion": "2.0.0",
   "id": "latencyunlock",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "additionalData": {
     "description": "Configurable audio latency compensation for Bluetooth audio.",
     "author": "mazepaa",
