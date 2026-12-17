@@ -150,7 +150,16 @@ static std::string LangLabel(const char* name, bool active) {
 
 static void Rebuild(Page* pg) {
     if (!pg->host) return;
+#ifdef LU_SCROLL
+    // The scroll content transform is owned by the ViewController. Never destroy it:
+    // doing so leaves the controller with a dead host after a language switch/reopen.
+    for (int i = pg->host->get_childCount() - 1; i >= 0; --i) {
+        auto child = pg->host->GetChild(i);
+        if (child) UnityEngine::Object::Destroy(child->get_gameObject());
+    }
+#else
     if (pg->root) UnityEngine::Object::Destroy(pg->root.ptr());
+#endif
     LU_RefreshDevice();
 
     const float W = 100.0f;
@@ -247,7 +256,12 @@ static void Rebuild(Page* pg) {
     }
 
     root.Finish();
+#ifdef LU_SCROLL
+    // root.go is the ScrollView content object, not an owned page root.
+    pg->root = nullptr;
+#else
     pg->root = root.go;
+#endif
 }
 
 template <int Id>
