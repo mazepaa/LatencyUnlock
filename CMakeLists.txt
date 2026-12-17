@@ -30,6 +30,6 @@ target_include_directories(${COMPILE_ID} SYSTEM PRIVATE ${EXTERN_DIR}/includes)
 target_include_directories(${COMPILE_ID} PRIVATE ${SHARED_DIR})
 
 target_compile_definitions(${COMPILE_ID} PRIVATE MOD_ID="${MOD_ID}" VERSION="${MOD_VERSION}")
-target_compile_options(${COMPILE_ID} PRIVATE -frtti -fexceptions -fPIE -O2)
+target_compile_options(${COMPILE_ID} PRIVATE -frtti -fexceptions -O2)
 
 include(extern.cmake)
