@@ -3,6 +3,7 @@
 #include "bsml/shared/BSML.hpp"
 #include "bsml/shared/BSML-Lite.hpp"
 #include "HMUI/ViewController.hpp"
+#include "HMUI/Touchable.hpp"
 #include "UnityEngine/GameObject.hpp"
 #include "UnityEngine/Transform.hpp"
 #include "UnityEngine/AudioClip.hpp"
@@ -214,8 +215,14 @@ template <int Id>
 static void DidActivate(HMUI::ViewController* self, bool firstActivation, bool, bool) {
     static Page pg;
     if (firstActivation || !pg.host) {
+// Match working Quest mods: the ViewController must be Touchable for
+        // the scroll container to receive controller/laser input.
+        if (!self->get_gameObject()->GetComponent<HMUI::Touchable*>()) {
+            self->get_gameObject()->AddComponent<HMUI::Touchable*>();
+        }
 #ifdef LU_SCROLL
-        pg.host = BSML::Lite::CreateScrollableSettingsContainer(self->get_transform())->get_transform();
+        auto scrollContainer = BSML::Lite::CreateScrollableSettingsContainer(self->get_transform());
+        pg.host = scrollContainer->get_transform();
 #else
         pg.host = self->get_transform();
 #endif
@@ -224,16 +231,11 @@ static void DidActivate(HMUI::ViewController* self, bool firstActivation, bool, 
 }
 
 #ifdef LU_MAINMENU
-// Compiles against whichever RegisterMainMenu overload BSML actually has; if none matches, the entry is skipped.
-template <class F>
-static void RegisterMain(F f) {
-    if constexpr (requires { BSML::Register::RegisterMainMenu("LatencyUnlock", "Bluetooth audio latency", f); }) {
-        BSML::Register::RegisterMainMenu("LatencyUnlock", "Bluetooth audio latency", f);
-    } else if constexpr (requires { BSML::Register::RegisterMainMenu(std::string("LatencyUnlock"), std::string("Bluetooth audio latency"), f); }) {
-        BSML::Register::RegisterMainMenu(std::string("LatencyUnlock"), std::string("Bluetooth audio latency"), f);
-    } else {
-        LuLog.warn("RegisterMainMenu overload not found, main-menu entry skipped");
-    }
+// Same four-argument registration used by TrickSaber Lite for its Mods entry.
+static void RegisterMain() {
+    BSML::Register::RegisterMainMenuViewControllerMethod(
+        "LatencyUnlock", "LatencyUnlock", "Bluetooth audio latency", DidActivate<1>
+    );
 }
 #endif
 
