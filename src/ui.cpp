@@ -249,7 +249,7 @@ static void Rebuild(Page* pg) {
                         "Press TAP in time with the clicks; the mod finds the delay and saves it.")), 8, true, 2.8f);
         auto r = Row(c, 11);
         Btn(r, T("Старт", "Start"), []() { StartCalib(); }, 24);
-        Btn(r, "TAP", []() { OnTap(); }, 30, 11, true);
+        Btn(r, "TAP", []() { OnTap(); }, 30, 11);
         Btn(r, T("Применить", "Apply"), []() { FinishCalib(); }, 30);
         g_cal = Text(c, Muted(T("Нажми «Старт»", "Press Start")), 6, true, 3.0f);
         c.Finish();
