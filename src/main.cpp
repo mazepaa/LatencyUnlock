@@ -3,12 +3,14 @@
 #include "beatsaber-hook/shared/utils/il2cpp-utils.hpp"
 #include "beatsaber-hook/shared/utils/il2cpp-functions.hpp"
 #include "GlobalNamespace/AudioTimeSyncController.hpp"
+#include "GlobalNamespace/BasicUIAudioManager.hpp"
 #include "config.hpp"
 #include "stats.hpp"
 #include "core.hpp"
 
 #ifdef LU_UI
 void LU_RegisterUI();
+bool LU_IsCalibrationRunning();
 #endif
 #ifdef LU_PAUSE
 void LU_InstallPauseHooks();
@@ -45,6 +47,18 @@ void LU_ApplyAutoStep(bool force) {
                LU_LatenessMs(), s.n, real, c.Current(), c.adaptDrift);
     LU_ResetStats();
     LU_ApplyLatencyNow();
+}
+
+
+// Suppress the game's standard UI button click while tap calibration is active.
+// Calibration metronome/count-in use their own scheduled AudioSources and remain audible.
+MAKE_HOOK_MATCH(BasicUIAudioManager_HandleButtonClickEvent,
+                &GlobalNamespace::BasicUIAudioManager::HandleButtonClickEvent, void,
+                GlobalNamespace::BasicUIAudioManager* self) {
+#ifdef LU_UI
+    if (LU_IsCalibrationRunning()) return;
+#endif
+    BasicUIAudioManager_HandleButtonClickEvent(self);
 }
 
 // ---- hit-timing collection ----
@@ -95,6 +109,7 @@ extern "C" __attribute__((visibility("default"))) void setup(CModInfo& info) {
 extern "C" __attribute__((visibility("default"))) void late_load() {
     il2cpp_functions::Init();
     INSTALL_HOOK(LuLog, AudioTimeSyncController_StartSong);
+    INSTALL_HOOK(LuLog, BasicUIAudioManager_HandleButtonClickEvent);
     LU_InstallCutHook();
 #ifdef LU_UI
     LU_RegisterUI();
