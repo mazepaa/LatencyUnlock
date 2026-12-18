@@ -5,7 +5,7 @@
   "info": {
     "name": "LatencyUnlock",
     "id": "LatencyUnlock",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "url": null,
     "additionalData": {"overrideSoName": "libLatencyUnlock.so", "cmake": true}
   },
