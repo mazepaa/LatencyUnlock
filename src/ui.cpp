@@ -41,6 +41,7 @@ static constexpr int kBeats = 20;
 static constexpr double kInterval = 1.0;   // 60 BPM: works for latencies up to ~750 ms
 static constexpr double kLead = 4.0;       // three-beat audible countdown before the first tap
 static bool g_running = false;
+bool LU_IsCalibrationRunning() { return g_running; }
 static double g_start = 0;
 static std::vector<double> g_taps;
 static UnityEngine::GameObject* g_go = nullptr;
