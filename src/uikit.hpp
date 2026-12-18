@@ -9,6 +9,7 @@
 #include "UnityEngine/TextAnchor.hpp"
 #include "UnityEngine/UI/LayoutElement.hpp"
 #include "UnityEngine/UI/Button.hpp"
+#include "UnityEngine/AudioSource.hpp"
 #include "TMPro/TextMeshProUGUI.hpp"
 #include "TMPro/TextAlignmentOptions.hpp"
 #include "config.hpp"
@@ -85,9 +86,18 @@ inline UnityEngine::Transform* Row(Col& c, float h, float spacing = 1.0f) {
 }
 
 inline UnityEngine::UI::Button* Btn(UnityEngine::Transform* row, const std::string& label, std::function<void()> cb,
-                                    float width, float height = 9.0f) {
+                                    float width, float height = 9.0f, bool silent = false) {
     auto b = BSML::Lite::CreateUIButton(row, label, cb);
     Size(b->get_gameObject(), width, height);
+    if (silent) {
+        auto sources = b->GetComponentsInChildren<UnityEngine::AudioSource*>(true);
+        for (auto source : sources) {
+            if (source) {
+                source->set_mute(true);
+                source->set_volume(0.0f);
+            }
+        }
+    }
     return b;
 }
 
